@@ -609,6 +609,18 @@ check("画面のエラーが無い", errors.length === 0, errors.slice(0, 3).joi
 }
 
 const ng = results.filter((r) => !r.ok);
+// 数の選び肢で、正解が大きさの真ん中にばかり来ない（game-fun と同じ数え方：練習の種 fun0〜29、選び肢が数のものだけ。直す前 77%・直したあと 48%・でたらめなら 4択 50%・3択 33%）
+{
+  const numOf = (o) => { if (typeof o === "number") return o; const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return !ms || ms.length !== 1 ? NaN : ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]); };
+  const mid = {};
+  for (const k of G.KINDS) for (let s = 0; s < 30; s++) {
+    const P = G.make(`${typeof k === "string" ? k : k.id}|fun${s}`); if (!P || P.opts.length < 3) continue;
+    const v = P.opts.map(numOf), a = numOf(P.ans); if (v.some(isNaN) || isNaN(a) || new Set(v).size !== v.length || !v.includes(a)) continue;
+    const r = [...v].sort((x, y) => x - y).indexOf(a), c = mid[v.length] || (mid[v.length] = [0, 0]); c[0]++; if (r > 0 && r < v.length - 1) c[1]++;
+  }
+  const bad = Object.entries(mid).filter(([k, [n, m]]) => n >= 20 && m / n > (k - 2) / k + 0.15).map(([k, [n, m]]) => `${k}択 ${m}/${n}`);
+  check("数の選び肢で、正解が大きさの真ん中にある割合が でたらめ+15 ポイント以下", bad.length === 0, bad.join("・") || JSON.stringify(mid));
+}
 const md = `# どこで追いつく？ QA\n\n${results.map((r) => `- ${r.ok ? "✅" : "❌"} ${r.name}${r.detail ? `（${r.detail}）` : ""}`).join("\n")}\n\n${ng.length ? `❌ ${ng.length}件` : `✅ ${results.length}項目すべて通過`}\n`;
 mkdirSync(path.join(root, "qa-report"), { recursive: true });
 writeFileSync(path.join(root, "qa-report/report.md"), md);

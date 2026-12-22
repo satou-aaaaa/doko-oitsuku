@@ -36,6 +36,12 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
   // part:seedOf:begin（shared-workflows の template/parts/data/seedOf.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function seedOf(str) { let h = 2166136261; for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   // part:seedOf:end
@@ -85,6 +91,7 @@
     const [kind, seed = ""] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
     const R = rng(seedOf(tag)), { p, q, lv } = k;
+    const FRESH = freshTag(tag, FRESH_FROM);
     const zeno = seed === ZENO && kind === "n10"; // 動画の例：カメが100m先・速さ10倍 → 100 + 10 + 1 + 0.1 + … = 1000/9 m（約111.1 m）
     let ai = ri(R, 0, ANIMALS.length - 1), ds = DS[kind], d = ds[ri(R, 0, ds.length - 1)];
     const a0 = R() < 0.5 ? "s" : "t";
@@ -98,8 +105,10 @@
     const cands = ask === "s"
       ? [two, fromThem, mul(D, r), three, add(D, D), add(fromYou, D), mul(D, div(add(r, fr(1)), r))]
       : [fromYou, div(D, r), D, add(div(D, r), div(D, mul(r, r))), mul(fr(1, 2), D), add(fromThem, D), mul(D, fr(2))];
-    const wrong = [];
-    for (const c of cands) if (c[0] > 0 && !eq(c, ans) && !wrong.some((w) => eq(w, c)) && wrong.length < 3) wrong.push(c);
+    let wrong = [];
+    for (const c of cands) if (c[0] > 0 && !eq(c, ans) && !wrong.some((w) => eq(w, c)) && (FRESH || wrong.length < 3)) wrong.push(c);
+    // 2026-12-25 以降の日と練習：候補の全部から、答えより小さい選び肢の数を同じ割合で決めて3つ選ぶ（前から3つだと答えが大きさの真ん中に集まった 208/264）。過去の日は変えない
+    if (FRESH) { const fv = (c) => c[0] / c[1], got = wrongByRank(R, fv(ans), wrong.map(fv), 3); wrong = got.map((v) => wrong.find((c) => fv(c) === v)); }
     const opts = shuffle(R, [ans, ...wrong]);
     // 2段目
     const ths = TH.filter(([X]) => thOk(d, p, q, X, 2, lv === 0 ? 8 : 12));
@@ -130,6 +139,7 @@
     return [`${e[0]}|${date}:d0`, `${e[1]}|${date}:d1`, `${n[0]}|${date}:d2~s`, `${n[1]}|${date}:d3~t`, `${h[0]}|${date}:d4`];
   }
   // 上級：むずかしい3問（今日のむずかしいと別の種類）。HARD_FROM の日からは、前の日の上級に出た種類も避ける（毎日の上級で同じ問いが続かない。2026-12-22。過去の日は変えない）
+  const FRESH_FROM = "2026-12-25";
   const HARD_FROM = "2026-12-25", HARD_DAYS = 9000, hardMemo = {};
   const nextDay = (date) => new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10);
   // 上級の1日分。prev は前の日の上級の種類（HARD_FROM より前の日・prev が無いときは避けない）
