@@ -130,17 +130,26 @@
     return [`${e[0]}|${date}:d0`, `${e[1]}|${date}:d1`, `${n[0]}|${date}:d2~s`, `${n[1]}|${date}:d3~t`, `${h[0]}|${date}:d4`];
   }
   // 上級：むずかしい3問（今日のむずかしいと別の種類）。HARD_FROM の日からは、前の日の上級に出た種類も避ける（毎日の上級で同じ問いが続かない。2026-12-22。過去の日は変えない）
-  const HARD_FROM = "2026-12-25", hardMemo = {};
-  const prevDay = (date) => new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10);
+  const HARD_FROM = "2026-12-25", HARD_DAYS = 9000, hardMemo = {};
+  const nextDay = (date) => new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10);
+  // 上級の1日分。prev は前の日の上級の種類（HARD_FROM より前の日・prev が無いときは避けない）
+  function hardOf(date, prev) {
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), all = kindsOf(2).filter((x) => x !== dh);
+    const fresh = prev ? all.filter((x) => !prev.has(x)) : all, pool = fresh.length >= 3 ? fresh : all;
+    return pickN(R, pool, 3).map((id, i) => `${id}|${date}:h${i}`);
+  }
+  // HARD_FROM から日ごとに順に作って覚える（前の日を呼び出して遡らない。遡ると遠い日で呼び出しが深くなり落ちる）。HARD_FROM から HARD_DAYS 日をこえる日は避けない
   function hardTags(date) {
     if (hardMemo[date]) return hardMemo[date];
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), all = kindsOf(2).filter((x) => x !== dh);
-    let pool = all;
-    if (date >= HARD_FROM) {
-      const prev = new Set(hardTags(prevDay(date)).map((t) => t.split("|")[0])), fresh = all.filter((x) => !prev.has(x));
-      pool = fresh.length >= 3 ? fresh : all;
+    const n = Math.round((Date.parse(date) - Date.parse(HARD_FROM)) / 864e5);
+    if (!(n >= 0 && n <= HARD_DAYS)) return hardOf(date, null);
+    let d = HARD_FROM, prev = null;
+    for (let i = 0; i <= n; i++) {
+      if (!hardMemo[d]) hardMemo[d] = hardOf(d, prev);
+      prev = new Set(hardMemo[d].map((t) => t.split("|")[0]));
+      d = nextDay(d);
     }
-    return (hardMemo[date] = pickN(R, pool, 3).map((id, i) => `${id}|${date}:h${i}`));
+    return hardMemo[date];
   }
 
   const DOT = { ZENO_TAG, KINDS, BY, LV, SRC, RATIOS, ANIMALS, TH, DS, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN, fmt, fr, add, mul, div, val, rTxt, stepsTo };
