@@ -129,10 +129,18 @@
     const n = pickN(R, kindsOf(1).filter((id) => !used.has(BY[id].p / BY[id].q)), 2), h = pickN(R, kindsOf(2), 1);
     return [`${e[0]}|${date}:d0`, `${e[1]}|${date}:d1`, `${n[0]}|${date}:d2~s`, `${n[1]}|${date}:d3~t`, `${h[0]}|${date}:d4`];
   }
-  // 上級：むずかしい3問（今日のむずかしいと別の倍率）
+  // 上級：むずかしい3問（今日のむずかしいと別の種類）。HARD_FROM の日からは、前の日の上級に出た種類も避ける（毎日の上級で同じ問いが続かない。2026-12-22。過去の日は変えない）
+  const HARD_FROM = "2026-12-25", hardMemo = {};
+  const prevDay = (date) => new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10);
   function hardTags(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), ps = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
-    return ps.map((id, i) => `${id}|${date}:h${i}`);
+    if (hardMemo[date]) return hardMemo[date];
+    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), all = kindsOf(2).filter((x) => x !== dh);
+    let pool = all;
+    if (date >= HARD_FROM) {
+      const prev = new Set(hardTags(prevDay(date)).map((t) => t.split("|")[0])), fresh = all.filter((x) => !prev.has(x));
+      pool = fresh.length >= 3 ? fresh : all;
+    }
+    return (hardMemo[date] = pickN(R, pool, 3).map((id, i) => `${id}|${date}:h${i}`));
   }
 
   const DOT = { ZENO_TAG, KINDS, BY, LV, SRC, RATIOS, ANIMALS, TH, DS, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN, fmt, fr, add, mul, div, val, rTxt, stepsTo };
