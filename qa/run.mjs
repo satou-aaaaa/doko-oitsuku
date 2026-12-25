@@ -608,7 +608,6 @@ check("画面のエラーが無い", errors.length === 0, errors.slice(0, 3).joi
   check("見やすさ・読みやすさの検査（qa/a11y.mjs。中身は qa-report/a11y.md）", a.status === 0, (a.stdout.match(/^- ❌.*$/gm) || []).join(" / ") || (a.status ? a.stderr.slice(-300) : ""));
 }
 
-const ng = results.filter((r) => !r.ok);
 // 数の選び肢で、正解が大きさの真ん中にばかり来ない（game-fun と同じ数え方：練習の種 fun0〜29、選び肢が数のものだけ。直す前 77%・直したあと 48%・でたらめなら 4択 50%・3択 33%）
 {
   const numOf = (o) => { if (typeof o === "number") return o; const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return !ms || ms.length !== 1 ? NaN : ms[0].endsWith("万") ? parseFloat(ms[0]) * 1e4 : parseFloat(ms[0]); };
@@ -621,6 +620,8 @@ const ng = results.filter((r) => !r.ok);
   const bad = Object.entries(mid).filter(([k, [n, m]]) => n >= 20 && m / n > (k - 2) / k + 0.15).map(([k, [n, m]]) => `${k}択 ${m}/${n}`);
   check("数の選び肢で、正解が大きさの真ん中にある割合が でたらめ+15 ポイント以下", bad.length === 0, bad.join("・") || JSON.stringify(mid));
 }
+// 集計は検査をすべて足し終えたあとに置く（前に置くと、あとの検査が ❌ でも「すべて通過」・終了コード0になる）
+const ng = results.filter((r) => !r.ok);
 const md = `# どこで追いつく？ QA\n\n${results.map((r) => `- ${r.ok ? "✅" : "❌"} ${r.name}${r.detail ? `（${r.detail}）` : ""}`).join("\n")}\n\n${ng.length ? `❌ ${ng.length}件` : `✅ ${results.length}項目すべて通過`}\n`;
 mkdirSync(path.join(root, "qa-report"), { recursive: true });
 writeFileSync(path.join(root, "qa-report/report.md"), md);
